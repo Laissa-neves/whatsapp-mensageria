@@ -1,0 +1,229 @@
+{
+  "info": {
+    "name": "WhatsApp Mensageria",
+    "description": "Requisições para testar o serviço em modo simulado. Rode na ordem: a campanha cria a conversa e o webhook simula a resposta do contato.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Health",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/health",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "health"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Criar campanha",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/campaigns",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "campaigns"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Lembrete\",\n  \"body\": \"Sua fatura vence amanhã\",\n  \"recipients\": [\n    \"(11) 99999-0001\",\n    \"(11) 99999-0002\"\n  ]\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.collectionVariables.set('campaignId', pm.response.json().id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Andamento da campanha",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/campaigns/{{campaignId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "campaigns",
+            "{{campaignId}}"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Webhook: verificação da Meta",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/webhook?hub.mode=subscribe&hub.verify_token={{verifyToken}}&hub.challenge=1234",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "webhook"
+          ],
+          "query": [
+            {
+              "key": "hub.mode",
+              "value": "subscribe"
+            },
+            {
+              "key": "hub.verify_token",
+              "value": "{{verifyToken}}"
+            },
+            {
+              "key": "hub.challenge",
+              "value": "1234"
+            }
+          ]
+        },
+        "description": "Deve devolver o valor de hub.challenge."
+      }
+    },
+    {
+      "name": "Webhook: mensagem recebida",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/webhook",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "webhook"
+          ]
+        },
+        "description": "Mesmo formato que a Meta envia. Reenviar com o mesmo id não duplica a mensagem.",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"entry\": [\n    {\n      \"changes\": [\n        {\n          \"value\": {\n            \"contacts\": [\n              {\n                \"wa_id\": \"5511999990001\",\n                \"profile\": {\n                  \"name\": \"Marina\"\n                }\n              }\n            ],\n            \"messages\": [\n              {\n                \"id\": \"wamid.1\",\n                \"from\": \"5511999990001\",\n                \"type\": \"text\",\n                \"text\": {\n                  \"body\": \"Oi, pode me mandar o boleto?\"\n                }\n              }\n            ]\n          }\n        }\n      ]\n    }\n  ]\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "Listar conversas",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/conversations",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "conversations"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Mensagens da conversa",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/conversations/{{waId}}/messages",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "conversations",
+            "{{waId}}",
+            "messages"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Responder contato",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/conversations/{{waId}}/messages",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "conversations",
+            "{{waId}}",
+            "messages"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"body\": \"Claro, segue o boleto.\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:3000"
+    },
+    {
+      "key": "campaignId",
+      "value": ""
+    },
+    {
+      "key": "waId",
+      "value": "5511999990001"
+    },
+    {
+      "key": "verifyToken",
+      "value": "troque-este-token"
+    }
+  ]
+}

@@ -53,6 +53,10 @@ curl -X POST http://localhost:3000/webhook \
   -d '{"entry":[{"changes":[{"value":{"contacts":[{"wa_id":"5511999990001","profile":{"name":"Marina"}}],"messages":[{"id":"wamid.1","from":"5511999990001","type":"text","text":{"body":"Oi, pode me mandar o boleto?"}}]}}]}]}'
 ```
 
+### Postman
+
+A coleção em `postman/whatsapp-mensageria.postman_collection.json` tem as mesmas requisições, já na ordem de uso. Importe no Postman e rode com o serviço ligado. O id da campanha criada é guardado e usado na consulta seguinte.
+
 ### Usando a Cloud API de verdade
 
 No `.env`, defina `WHATSAPP_MOCK=false` e preencha `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_APP_SECRET` e `WHATSAPP_VERIFY_TOKEN`. No painel da Meta, cadastre a URL pública do serviço terminada em `/webhook` e assine o campo `messages`.
