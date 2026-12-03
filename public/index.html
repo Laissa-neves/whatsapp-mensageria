@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Inbox</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: system-ui, sans-serif; color: #1f2933; background: #f3f5f7; height: 100vh; display: grid; grid-template-columns: 300px 1fr; }
+    aside { background: #fff; border-right: 1px solid #dde2e7; overflow-y: auto; }
+    aside h1 { font-size: 16px; margin: 0; padding: 16px; border-bottom: 1px solid #dde2e7; }
+    .contact { padding: 12px 16px; border-bottom: 1px solid #eef1f4; cursor: pointer; }
+    .contact:hover, .contact.active { background: #eef6f1; }
+    .contact strong { display: block; font-size: 14px; }
+    .contact span { font-size: 13px; color: #66727f; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    main { display: flex; flex-direction: column; min-width: 0; }
+    #messages { flex: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 8px; }
+    .bubble { max-width: 70%; padding: 8px 12px; border-radius: 10px; font-size: 14px; background: #fff; align-self: flex-start; }
+    .bubble.out { background: #d6f3df; align-self: flex-end; }
+    .bubble small { display: block; color: #66727f; font-size: 11px; margin-top: 4px; }
+    form { display: flex; gap: 8px; padding: 12px 16px; background: #fff; border-top: 1px solid #dde2e7; }
+    input { flex: 1; padding: 10px; border: 1px solid #c8d0d8; border-radius: 6px; font-size: 14px; }
+    button { padding: 10px 16px; border: 0; border-radius: 6px; background: #1c8a4a; color: #fff; font-size: 14px; cursor: pointer; }
+    button:disabled { background: #a9b4bf; cursor: default; }
+    .empty { color: #66727f; padding: 16px; font-size: 14px; }
+    @media (max-width: 640px) { body { grid-template-columns: 1fr; grid-template-rows: 200px 1fr; } }
+  </style>
+</head>
+<body>
+  <aside>
+    <h1>Conversas</h1>
+    <div id="contacts"><p class="empty">Nenhuma conversa ainda.</p></div>
+  </aside>
+  <main>
+    <div id="messages"><p class="empty">Escolha uma conversa.</p></div>
+    <form id="reply">
+      <input id="text" placeholder="Escreva uma resposta" autocomplete="off" disabled>
+      <button disabled>Enviar</button>
+    </form>
+  </main>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script>
+    const contactsEl = document.getElementById('contacts');
+    const messagesEl = document.getElementById('messages');
+    const form = document.getElementById('reply');
+    const input = document.getElementById('text');
+    const statusLabel = { queued: 'na fila', sent: 'enviada', failed: 'falhou', received: 'recebida' };
+    let current = null;
+
+    async function loadContacts() {
+      const conversations = await (await fetch('/conversations')).json();
+      if (!conversations.length) return;
+      contactsEl.replaceChildren(...conversations.map((c) => {
+        const item = document.createElement('div');
+        item.className = 'contact' + (c.waId === current ? ' active' : '');
+        const name = document.createElement('strong');
+        name.textContent = c.name || c.waId;
+        const last = document.createElement('span');
+        last.textContent = c.lastMessage;
+        item.append(name, last);
+        item.onclick = () => openConversation(c.waId);
+        return item;
+      }));
+    }
+
+    async function openConversation(waId) {
+      current = waId;
+      location.hash = waId;
+      input.disabled = false;
+      form.querySelector('button').disabled = false;
+      const messages = await (await fetch(`/conversations/${waId}/messages`)).json();
+      messagesEl.replaceChildren(...messages.map(bubble));
+      messagesEl.scrollTop = messagesEl.scrollHeight;
+      loadContacts();
+    }
+
+    function bubble(message) {
+      const el = document.createElement('div');
+      el.className = 'bubble ' + message.direction;
+      el.dataset.id = message.id;
+      el.textContent = message.body;
+      const status = document.createElement('small');
+      status.textContent = statusLabel[message.status];
+      el.append(status);
+      return el;
+    }
+
+    form.onsubmit = async (event) => {
+      event.preventDefault();
+      const body = input.value.trim();
+      if (!body || !current) return;
+      input.value = '';
+      const response = await fetch(`/conversations/${current}/messages`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ body }),
+      });
+      messagesEl.append(bubble(await response.json()));
+      messagesEl.scrollTop = messagesEl.scrollHeight;
+    };
+
+    io().on('message', (message) => {
+      loadContacts();
+      if (message.waId !== current) return;
+      const existing = messagesEl.querySelector(`[data-id="${message.id}"]`);
+      if (existing) existing.replaceWith(bubble(message));
+      else messagesEl.append(bubble(message));
+      messagesEl.scrollTop = messagesEl.scrollHeight;
+    });
+
+    loadContacts();
+    if (location.hash.length > 1) openConversation(location.hash.slice(1));
+  </script>
+</body>
+</html>
